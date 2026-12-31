@@ -506,22 +506,25 @@ class E3v3seDisplay:
     icon_text_printing_time = 18
     icon_text_remain_time = 25
 
-    # Modern Dark-Slate RGB565 Color Palette
-    color_white = 0xFFFF             # Crisp white primary text
-    color_text_muted = 0x9517        # Muted slate secondary text (#94A3B8)
-    color_yellow = 0xFDE4            # Warm amber heating/warning accent (#FBBF24)
-    color_accent_cyan = 0x3DFF       # Crisp sky/cyan active accent (#38BDF8)
-    color_accent_cyan_dark = 0x0438  # Deep sky fill accent (#0284C7)
-    color_accent_amber = 0xFDE4      # Warm amber heating accent (#FBBF24)
-    color_accent_green = 0x3693      # Emerald green ready/complete accent (#34D399)
-    color_popup_background = 0x1947  # Elevated modal slate (#1E293B)
-    color_surface = 0x1106           # Card/badge slate fill (#162235)
-    color_border = 0x29A9            # Subtle card border (#283548)
-    color_background_grey = 0x1947   # Framed header bar slate (#1E293B)
-    color_background_black = 0x0884  # Deep dark-slate canvas (#0B1120)
-    color_background_red = 0xF1EB    # Coral/rose alert accent (#F43F5E)
-    color_popup_text = 0xE75E        # Soft slate popup text (#E2E8F0)
-    color_line = 0x320A              # Subtle slate divider (#334155)
+    # Shared Dark-Slate RGB565 Color Palette
+    # bg=(12,17,29) card=(22,30,46) header=(16,23,36) accent=(56,189,248)
+    # green=(74,222,128) amber=(251,191,36) white=(241,245,249)
+    # muted=(148,163,184) border=(51,65,85)
+    color_white = 0xF7BF             # Primary text (241, 245, 249)
+    color_text_muted = 0x9517        # Muted slate label text (148, 163, 184)
+    color_yellow = 0xFDE4            # Warm amber accent (251, 191, 36)
+    color_accent_cyan = 0x3DFF       # Sky/cyan active accent (56, 189, 248)
+    color_accent_cyan_dark = 0x0438  # Deep sky fill accent
+    color_accent_amber = 0xFDE4      # Warm amber accent (251, 191, 36)
+    color_accent_green = 0x4EF0      # Green ready/z-off accent (74, 222, 128)
+    color_popup_background = 0x10E5  # Elevated card/modal slate (22, 30, 46)
+    color_surface = 0x10E5           # Card slate fill (22, 30, 46)
+    color_border = 0x320A            # Slate border/divider (51, 65, 85)
+    color_background_grey = 0x10A4   # Header bar slate (16, 23, 36)
+    color_background_black = 0x0883  # Deep dark-slate bg (12, 17, 29)
+    color_background_red = 0xF1EB    # Coral/rose alert accent
+    color_popup_text = 0xF7BF        # Soft slate popup text (241, 245, 249)
+    color_line = 0x320A              # Slate divider (51, 65, 85)
     Rectangle_color = 0x3DFF         # Active sky/cyan cursor accent
     Percent_color = 0x3DFF           # Percentage highlight color
     BarFill_color = 0x3DFF           # Progress bar active fill
@@ -612,6 +615,8 @@ class E3v3seDisplay:
         self.pd = PrinterData(config)
         self._last_progress_pct = None
         self._last_progress_paused = None
+        self._print_stats_initialized = False
+        self._main_strip_initialized = False
 
         # Refresh interval (seconds) for periodic status updates.
         # Knob and button inputs remain event-driven and unaffected.
@@ -2502,8 +2507,138 @@ class E3v3seDisplay:
 
     # --------------------------------------------------------------#
 
+    def _draw_modern_header(self, title, pill_text, pill_color, pill_font=None):
+        # Header bar y=0..32 with 2px cyan bottom line (y=31..32)
+        self.lcd.draw_rectangle(
+            1,
+            self.color_background_grey,
+            0,
+            0,
+            self.lcd.screen_width - 1,
+            30,
+        )
+        self.lcd.draw_rectangle(
+            1,
+            self.color_accent_cyan,
+            0,
+            31,
+            self.lcd.screen_width - 1,
+            32,
+        )
+        self.lcd.draw_string(
+            True,
+            self.lcd.font_8x16,
+            self.color_white,
+            self.color_background_grey,
+            10,
+            8,
+            title,
+        )
+        self._draw_modern_header_pill(pill_text, pill_color, pill_font)
+
+    def _draw_modern_header_pill(self, pill_text, pill_color, pill_font=None):
+        if pill_font is None:
+            pill_font = self.lcd.font_6x12
+        if pill_font == self.lcd.font_8x16:
+            x1, y1, x2, y2 = 176, 5, 230, 25
+            cw, ch = 8, 16
+        else:
+            x1, y1, x2, y2 = 178, 6, 230, 24
+            cw, ch = 6, 12
+        cx = (x1 + x2) // 2
+        cy = (y1 + y2) // 2
+        self.lcd.draw_rectangle(1, self.color_background_black, x1, y1, x2, y2)
+        self.lcd.draw_rectangle(0, pill_color, x1, y1, x2, y2)
+        self.lcd.draw_string_centered(
+            True,
+            pill_font,
+            pill_color,
+            self.color_background_black,
+            cw,
+            ch,
+            cx,
+            cy,
+            pill_text,
+        )
+
+    def _draw_print_stat_card(self, x1, y1, label, value, value_color, draw_frame=True):
+        # 106x38px stat card: muted label top, colored value bottom (no legacy icons)
+        x2 = x1 + 105
+        y2 = y1 + 37
+        cx = (x1 + x2) // 2
+        if draw_frame:
+            self.lcd.draw_rectangle(1, self.color_surface, x1, y1, x2, y2)
+            self.lcd.draw_rectangle(0, self.color_border, x1, y1, x2, y2)
+            self.lcd.draw_string_centered(
+                True,
+                self.lcd.font_6x12,
+                self.color_text_muted,
+                self.color_surface,
+                6,
+                12,
+                cx,
+                y1 + 10,
+                label,
+            )
+        padded = value.center(11)
+        self.lcd.draw_string_centered(
+            True,
+            self.lcd.font_8x16,
+            value_color,
+            self.color_surface,
+            8,
+            16,
+            cx,
+            y1 + 26,
+            padded,
+        )
+
     def Draw_Status_Area(self, with_update=True):
-        # Top divider and status bar canvas (y: 236..319)
+        nozzle_cur = int(self.pd.thermalManager["temp_hotend"][0]["celsius"])
+        nozzle_tgt = int(self.pd.thermalManager["temp_hotend"][0]["target"])
+        bed_cur = int(self.pd.thermalManager["temp_bed"]["celsius"])
+        bed_tgt = int(self.pd.thermalManager["temp_bed"]["target"])
+        speed_pct = int(self.pd.feedrate_percentage)
+        flow_pct = int(self.pd.extrusion_multiplier)
+        fan_pct = int(self.pd.fan_speed)
+        z_off = float(self.pd.BABY_Z_VAR)
+
+        if self.checkkey == self.PrintProcess:
+            # Clean 3x2 stat cards (106x38px each, y=168..293, no legacy icons)
+            # Row 1 (y=168): NOZZLE (amber) | BED (cyan)
+            # Row 2 (y=212): SPEED (white)  | FLOW (white)
+            # Row 3 (y=256): FAN (cyan)     | Z-OFF (green)
+            draw_frame = not self._print_stats_initialized
+            self._draw_print_stat_card(
+                10, 168, "NOZZLE", "%d/%dC" % (nozzle_cur, nozzle_tgt),
+                self.color_accent_amber, draw_frame
+            )
+            self._draw_print_stat_card(
+                124, 168, "BED", "%d/%dC" % (bed_cur, bed_tgt),
+                self.color_accent_cyan, draw_frame
+            )
+            self._draw_print_stat_card(
+                10, 212, "SPEED", "%d%%" % speed_pct,
+                self.color_white, draw_frame
+            )
+            self._draw_print_stat_card(
+                124, 212, "FLOW", "%d%%" % flow_pct,
+                self.color_white, draw_frame
+            )
+            self._draw_print_stat_card(
+                10, 256, "FAN", "%d%%" % fan_pct,
+                self.color_accent_cyan, draw_frame
+            )
+            self._draw_print_stat_card(
+                124, 256, "Z-OFF", "%+.3fmm" % z_off,
+                self.color_accent_green, draw_frame
+            )
+            self._print_stats_initialized = True
+            if with_update:
+                time.sleep(0.005)
+            return
+
+        # Compact 3x2 dark-slate status area for submenus (y=236..319, no legacy icons)
         self.lcd.draw_line(
             self.color_line,
             0,
@@ -2520,214 +2655,56 @@ class E3v3seDisplay:
             self.lcd.screen_height - 1,
         )
 
-        nozzle_cur = int(self.pd.thermalManager["temp_hotend"][0]["celsius"])
-        nozzle_tgt = int(self.pd.thermalManager["temp_hotend"][0]["target"])
-        bed_cur = int(self.pd.thermalManager["temp_bed"]["celsius"])
-        bed_tgt = int(self.pd.thermalManager["temp_bed"]["target"])
-        nozzle_heating = self.pd.nozzleIsHeating()
-        bed_heating = self.pd.bedIsHeating()
-
-        # 3 rows x 2 wide columns (each card 114px wide x 25px tall)
-        # Left col: x=4..117, Right col: x=122..235
-        # Row 1: y=239..263 (Nozzle | Bed)
-        # Row 2: y=266..290 (Speed  | Flow)
-        # Row 3: y=293..317 (Fan    | Z-Offset)
-
-        # Row 1 Left: Nozzle card (x: 4..117, y: 239..263)
-        if nozzle_heating:
-            nozzle_border = self.color_accent_amber
-            nozzle_color = self.color_accent_amber
-        elif nozzle_tgt > 0:
-            nozzle_border = self.color_accent_green
-            nozzle_color = self.color_accent_green
-        else:
-            nozzle_border = self.color_border
-            nozzle_color = self.color_white
-
-        self.lcd.draw_rectangle(1, self.color_surface, 4, 239, 117, 263)
-        self.lcd.draw_rectangle(0, nozzle_border, 4, 239, 117, 263)
-        if nozzle_heating:
-            self.lcd.draw_icon(True, self.GIF_ICON, self.icon_nozzle_heating_0, 7, 241)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_hotend_temp, 7, 241)
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            nozzle_color,
-            self.color_surface,
-            30,
-            246,
-            "%3d" % nozzle_cur,
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_surface,
-            48,
-            246,
-            "/",
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_accent_amber if nozzle_tgt > 0 else self.color_text_muted,
-            self.color_surface,
-            54,
-            246,
-            "%-4s" % ("%dC" % nozzle_tgt),
-        )
-
-        # Row 1 Right: Bed card (x: 122..235, y: 239..263)
-        if bed_heating:
-            bed_border = self.color_accent_amber
-            bed_color = self.color_accent_amber
-        elif bed_tgt > 0:
-            bed_border = self.color_accent_green
-            bed_color = self.color_accent_green
-        else:
-            bed_border = self.color_border
-            bed_color = self.color_white
-
-        self.lcd.draw_rectangle(1, self.color_surface, 122, 239, 235, 263)
-        self.lcd.draw_rectangle(0, bed_border, 122, 239, 235, 263)
-        if bed_heating:
-            self.lcd.draw_icon(True, self.GIF_ICON, self.icon_bed_heating_0, 125, 241)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_bedtemp, 125, 241)
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            bed_color,
-            self.color_surface,
-            148,
-            246,
-            "%3d" % bed_cur,
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_surface,
-            166,
-            246,
-            "/",
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_accent_amber if bed_tgt > 0 else self.color_text_muted,
-            self.color_surface,
-            172,
-            246,
-            "%-4s" % ("%dC" % bed_tgt),
-        )
-
-        # Row 2 Left: Speed card (x: 4..117, y: 266..290)
-        self.lcd.draw_rectangle(1, self.color_surface, 4, 266, 117, 290)
-        self.lcd.draw_rectangle(0, self.color_border, 4, 266, 117, 290)
-        self.lcd.draw_icon(True, self.ICON, self.icon_speed, 7, 268)
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_surface,
-            30,
-            273,
-            "SPD",
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_white,
-            self.color_surface,
-            52,
-            273,
-            "%3d%%" % int(self.pd.feedrate_percentage),
-        )
-
-        # Row 2 Right: Flow card (x: 122..235, y: 266..290)
-        self.lcd.draw_rectangle(1, self.color_surface, 122, 266, 235, 290)
-        self.lcd.draw_rectangle(0, self.color_border, 122, 266, 235, 290)
-        self.lcd.draw_icon(True, self.ICON, self.icon_MaxSpeedE, 125, 268)
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_surface,
-            148,
-            273,
-            "FLW",
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_white,
-            self.color_surface,
-            170,
-            273,
-            "%3d%%" % int(self.pd.extrusion_multiplier),
-        )
-
-        # Row 3 Left: Fan card (x: 4..117, y: 293..317)
-        fan_active = self.pd.fan_speed > 0
-        self.lcd.draw_rectangle(1, self.color_surface, 4, 293, 117, 317)
-        self.lcd.draw_rectangle(
-            0,
-            self.color_accent_cyan if fan_active else self.color_border,
-            4,
-            293,
-            117,
-            317,
-        )
-        self.lcd.draw_icon(True, self.ICON, self.icon_FanSpeed, 7, 295)
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_surface,
-            30,
-            300,
-            "FAN",
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_accent_cyan if fan_active else self.color_text_muted,
-            self.color_surface,
-            52,
-            300,
-            "%3d%%" % int(self.pd.fan_speed),
-        )
-
-        # Row 3 Right: Z-Offset card (x: 122..235, y: 293..317)
-        self.lcd.draw_rectangle(1, self.color_surface, 122, 293, 235, 317)
-        self.lcd.draw_rectangle(0, self.color_border, 122, 293, 235, 317)
-        self.lcd.draw_icon(True, self.ICON, self.icon_z_offset, 125, 295)
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_surface,
-            148,
-            300,
-            "Z",
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_white,
-            self.color_surface,
-            158,
-            300,
-            "%+.3fmm" % float(self.pd.BABY_Z_VAR),
-        )
+        # 3 rows x 2 cards (106x25px): left x=10..115, right x=124..229
+        cards = [
+            (10,  239, "NOZ", "%d/%dC" % (nozzle_cur, nozzle_tgt), self.color_accent_amber),
+            (124, 239, "BED", "%d/%dC" % (bed_cur, bed_tgt), self.color_accent_cyan),
+            (10,  266, "SPD", "%d%%" % speed_pct, self.color_white),
+            (124, 266, "FLW", "%d%%" % flow_pct, self.color_white),
+            (10,  293, "FAN", "%d%%" % fan_pct, self.color_accent_cyan),
+            (124, 293, "Z",   "%+.3f" % z_off, self.color_accent_green),
+        ]
+        for x1, y1, lbl, val, fg in cards:
+            x2, y2 = x1 + 105, y1 + 24
+            self.lcd.draw_rectangle(1, self.color_surface, x1, y1, x2, y2)
+            self.lcd.draw_rectangle(0, self.color_border, x1, y1, x2, y2)
+            self.lcd.draw_string(
+                True, self.lcd.font_6x12, self.color_text_muted,
+                self.color_surface, x1 + 6, y1 + 6, lbl
+            )
+            self.lcd.draw_string(
+                True, self.lcd.font_6x12, fg,
+                self.color_surface, x1 + 32, y1 + 6, "%-11s" % val
+            )
 
         if with_update:
             time.sleep(0.005)
 
     def Draw_Header_Badge(self):
         status = self.pd.status
+        if self.checkkey == self.PrintProcess:
+            pct = _MAX(0, _MIN(100, int(self.pd.getPercent())))
+            if pct >= 100:
+                title = "COMPLETE"
+                accent = self.color_accent_green
+            elif self.pd.printingIsPaused():
+                title = "PAUSED  "
+                accent = self.color_accent_amber
+            else:
+                title = "PRINTING"
+                accent = self.color_accent_cyan
+            self.lcd.draw_string(
+                True,
+                self.lcd.font_8x16,
+                self.color_white,
+                self.color_background_grey,
+                10,
+                8,
+                title,
+            )
+            self._draw_modern_header_pill("%d%%" % pct, accent, self.lcd.font_8x16)
+            return
+
         if status == "printing":
             if self.pd.printingIsPaused():
                 label = "PAUSE"
@@ -2745,6 +2722,10 @@ class E3v3seDisplay:
             label = "READY"
             accent = self.color_accent_green
 
+        if self.checkkey == self.MainMenu:
+            self._draw_modern_header_pill(label, accent, self.lcd.font_6x12)
+            return
+
         self.lcd.draw_rectangle(1, self.color_background_black, 192, 4, 236, 19)
         self.lcd.draw_rectangle(0, accent, 192, 4, 236, 19)
         self.lcd.draw_string_centered(
@@ -2759,71 +2740,60 @@ class E3v3seDisplay:
             label,
         )
 
-    def Draw_Main_Temp_Strip(self):
+    def Draw_Main_Temp_Strip(self, full=False):
+        # Bottom live temp strip card y=244..308
+        # Shows NOZZLE (amber), vertical divider, BED (cyan), and Z/FAN line underneath
         nozzle_cur = int(self.pd.thermalManager["temp_hotend"][0]["celsius"])
         nozzle_tgt = int(self.pd.thermalManager["temp_hotend"][0]["target"])
         bed_cur = int(self.pd.thermalManager["temp_bed"]["celsius"])
         bed_tgt = int(self.pd.thermalManager["temp_bed"]["target"])
-        nozzle_heating = self.pd.nozzleIsHeating()
-        bed_heating = self.pd.bedIsHeating()
+        z_pos = float(self.pd.current_position.z)
+        fan_pct = int(self.pd.fan_speed)
 
-        if nozzle_heating or bed_heating:
-            border = self.color_accent_amber
-        elif nozzle_tgt > 0 or bed_tgt > 0:
-            border = self.color_accent_green
-        else:
-            border = self.color_border
+        if full or not self._main_strip_initialized:
+            self.lcd.draw_rectangle(1, self.color_surface, 10, 244, 229, 308)
+            self.lcd.draw_rectangle(0, self.color_border, 10, 244, 229, 308)
+            # Vertical divider between NOZZLE and BED
+            self.lcd.draw_line(self.color_border, 120, 250, 120, 283)
+            # Horizontal divider above Z/FAN line
+            self.lcd.draw_line(self.color_border, 18, 287, 221, 287)
+            # Static labels
+            self.lcd.draw_string_centered(
+                True, self.lcd.font_6x12, self.color_text_muted,
+                self.color_surface, 6, 12, 65, 254, "NOZZLE"
+            )
+            self.lcd.draw_string_centered(
+                True, self.lcd.font_6x12, self.color_text_muted,
+                self.color_surface, 6, 12, 175, 254, "BED"
+            )
+            self.lcd.draw_string(
+                True, self.lcd.font_6x12, self.color_text_muted,
+                self.color_surface, 22, 292, "Z"
+            )
+            self.lcd.draw_string(
+                True, self.lcd.font_6x12, self.color_text_muted,
+                self.color_surface, 142, 292, "FAN"
+            )
+            self._main_strip_initialized = True
 
-        self.lcd.draw_rectangle(1, self.color_surface, 12, 28, 226, 46)
-        self.lcd.draw_rectangle(0, border, 12, 28, 226, 46)
-        self.lcd.draw_line(self.color_line, 119, 31, 119, 43)
-
-        nozzle_fg = (
-            self.color_accent_amber
-            if nozzle_heating
-            else (self.color_accent_green if nozzle_tgt > 0 else self.color_white)
+        # Live values (padded to fixed width to clear previous digits cleanly)
+        noz_str = ("%d/%dC" % (nozzle_cur, nozzle_tgt)).center(10)
+        bed_str = ("%d/%dC" % (bed_cur, bed_tgt)).center(10)
+        self.lcd.draw_string_centered(
+            True, self.lcd.font_8x16, self.color_accent_amber,
+            self.color_surface, 8, 16, 65, 273, noz_str
         )
-        bed_fg = (
-            self.color_accent_amber
-            if bed_heating
-            else (self.color_accent_green if bed_tgt > 0 else self.color_white)
-        )
-
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_surface,
-            18,
-            31,
-            "NOZ",
-        )
-        self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            nozzle_fg,
-            self.color_surface,
-            42,
-            31,
-            "%3d/%-3dC" % (nozzle_cur, nozzle_tgt),
+        self.lcd.draw_string_centered(
+            True, self.lcd.font_8x16, self.color_accent_cyan,
+            self.color_surface, 8, 16, 175, 273, bed_str
         )
         self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_surface,
-            126,
-            31,
-            "BED",
+            True, self.lcd.font_6x12, self.color_accent_green,
+            self.color_surface, 34, 292, "%6.2fmm" % z_pos
         )
         self.lcd.draw_string(
-            True,
-            self.lcd.font_6x12,
-            bed_fg,
-            self.color_surface,
-            150,
-            31,
-            "%3d/%-3dC" % (bed_cur, bed_tgt),
+            True, self.lcd.font_6x12, self.color_accent_cyan,
+            self.color_surface, 166, 292, "%3d%%" % fan_pct
         )
 
     def Draw_Title(self, title):
@@ -3021,48 +2991,41 @@ class E3v3seDisplay:
         )
 
     def Draw_Printing_Screen(self):
-        # Progress card container (x: 8..231, y: 53..102)
-        self.lcd.draw_rectangle(1, self.color_surface, 8, 53, 231, 102)
-        self.lcd.draw_rectangle(0, self.color_border, 8, 53, 231, 102)
-        # Progress bar outer frame (x: 16..224, y: 83..95)
-        self.lcd.draw_rectangle(1, self.color_background_black, 16, 83, 224, 95)
-        self.lcd.draw_rectangle(0, self.color_line, 16, 83, 224, 95)
+        # Flat horizontal progress bar framed card (x: 10..229, y: 86..104)
+        self.lcd.draw_rectangle(1, self.color_surface, 10, 86, 229, 104)
+        self.lcd.draw_rectangle(0, self.color_border, 10, 86, 229, 104)
+        self.lcd.draw_rectangle(1, self.color_background_black, 12, 88, 227, 102)
 
-        # Elapsed time card (x: 8..116, y: 107..162)
-        self.lcd.draw_rectangle(1, self.color_surface, 8, 107, 116, 162)
-        self.lcd.draw_rectangle(0, self.color_border, 8, 107, 116, 162)
-        self.lcd.draw_icon(True, self.ICON, self.icon_print_time, 14, 111)
-        self.lcd.draw_string(
+        # Side-by-side ELAPSED | REMAIN cards (y: 116..158, 106px wide each)
+        # Left card: ELAPSED (x: 10..115, y: 116..158)
+        self.lcd.draw_rectangle(1, self.color_surface, 10, 116, 115, 158)
+        self.lcd.draw_rectangle(0, self.color_border, 10, 116, 115, 158)
+        self.lcd.draw_string_centered(
             True,
             self.lcd.font_6x12,
             self.color_text_muted,
             self.color_surface,
-            46,
-            116,
+            6,
+            12,
+            63,
+            127,
             "ELAPSED",
         )
 
-        # Remaining time card (x: 123..231, y: 107..162)
-        self.lcd.draw_rectangle(1, self.color_surface, 123, 107, 231, 162)
-        self.lcd.draw_rectangle(0, self.color_border, 123, 107, 231, 162)
-        self.lcd.draw_icon(True, self.ICON, self.icon_remain_time, 129, 111)
-        self.lcd.draw_string(
+        # Right card: REMAIN (x: 124..229, y: 116..158)
+        self.lcd.draw_rectangle(1, self.color_surface, 124, 116, 229, 158)
+        self.lcd.draw_rectangle(0, self.color_border, 124, 116, 229, 158)
+        self.lcd.draw_string_centered(
             True,
             self.lcd.font_6x12,
             self.color_text_muted,
             self.color_surface,
-            161,
-            116,
+            6,
+            12,
+            177,
+            127,
             "REMAIN",
         )
-
-        # Tune / Pause / Stop action buttons (y: 169..229)
-        self.lcd.draw_icon(True, self.ICON, self.icon_tune, 12, 169)
-        self.lcd.draw_icon(False, self.selected_language, self.icon_TEXT_Tune, 12, 203)
-        self.lcd.draw_icon(True, self.ICON, self.icon_pause, 86, 169)
-        self.lcd.draw_icon(False, self.selected_language, self.icon_TEXT_Pause, 86, 203)
-        self.lcd.draw_icon(True, self.ICON, self.icon_stop, 160, 169)
-        self.lcd.draw_icon(False, self.selected_language, self.icon_TEXT_Stop, 160, 203)
 
     def Draw_Print_ProgressBar(self, Percentrecord=None, force=False):
         if Percentrecord is None:
@@ -3081,47 +3044,34 @@ class E3v3seDisplay:
 
         if pct >= 100:
             accent = self.color_accent_green
-            status_lbl = "COMPLETE"
+            title = "COMPLETE"
         elif paused:
             accent = self.color_accent_amber
-            status_lbl = "PAUSED  "
+            title = "PAUSED  "
         else:
             accent = self.color_accent_cyan
-            status_lbl = "PROGRESS"
+            title = "PRINTING"
 
-        # Status label on left of progress card
+        # Update header title and framed cyan percent pill badge
         self.lcd.draw_string(
             True,
-            self.lcd.font_6x12,
-            accent if (pct >= 100 or paused) else self.color_text_muted,
-            self.color_surface,
-            16,
-            62,
-            status_lbl,
+            self.lcd.font_8x16,
+            self.color_white,
+            self.color_background_grey,
+            10,
+            8,
+            title,
         )
+        self._draw_modern_header_pill("%d%%" % pct, accent, self.lcd.font_8x16)
 
-        # High-contrast percent badge on right (x: 168..224, y: 57..77)
-        self.lcd.draw_rectangle(1, accent, 168, 57, 224, 77)
-        self.lcd.draw_string_centered(
-            True,
-            self.lcd.font_6x12,
-            self.color_background_black,
-            accent,
-            6,
-            12,
-            196,
-            67,
-            "%d%%" % pct,
-        )
-
-        # Progress bar inner track (x: 17..223, y: 84..94, width = 206)
-        inner_w = 206
+        # Flat horizontal progress bar fill inside framed card (x: 12..227, y: 88..102, width=216)
+        inner_w = 216
         fill_w = int(inner_w * pct / 100)
         if fill_w > 0:
-            self.lcd.draw_rectangle(1, accent, 17, 84, 17 + fill_w, 94)
+            self.lcd.draw_rectangle(1, accent, 12, 88, 12 + fill_w - 1, 102)
         if fill_w < inner_w:
             self.lcd.draw_rectangle(
-                1, self.color_background_black, 17 + fill_w, 84, 223, 94
+                1, self.color_background_black, 12 + fill_w, 88, 227, 102
             )
 
     def Draw_Print_ProgressElapsed(self):
@@ -3130,12 +3080,12 @@ class E3v3seDisplay:
         mins = (elapsed % 3600) // 60
         self.lcd.draw_string_centered(
             True,
-            self.lcd.font_6x12,
+            self.lcd.font_8x16,
             self.color_white,
             self.color_surface,
-            6,
-            12,
-            62,
+            8,
+            16,
+            63,
             146,
             "%02d:%02d" % (hrs, mins),
         )
@@ -3153,11 +3103,11 @@ class E3v3seDisplay:
             fg = self.color_accent_cyan
         self.lcd.draw_string_centered(
             True,
-            self.lcd.font_6x12,
+            self.lcd.font_8x16,
             fg,
             self.color_surface,
-            6,
-            12,
+            8,
+            16,
             177,
             146,
             text,
@@ -4006,13 +3956,22 @@ class E3v3seDisplay:
 
     def Goto_MainMenu(self):
         self.checkkey = self.MainMenu
-        self.Clear_Screen()
-        # Draw "Main" on header
-        self.lcd.draw_icon(
-            True, self.selected_language, self.icon_TEXT_header_main, 24, 1
+        self._main_strip_initialized = False
+        self._print_stats_initialized = False
+        # Full dark-slate background
+        self.lcd.draw_rectangle(
+            1,
+            self.color_background_black,
+            0,
+            0,
+            self.lcd.screen_width - 1,
+            self.lcd.screen_height - 1,
         )
-        self.Draw_Main_Temp_Strip()
+        # Header bar y=0..32 with 2px cyan bottom line, 'ENDER 3 V3 SE', framed green 'READY' pill
+        self._draw_modern_header("ENDER 3 V3 SE", "READY", self.color_accent_green, self.lcd.font_6x12)
+        self.Draw_Header_Badge()
 
+        # 2x2 framed menu cards (104x82px each)
         self.icon_Print()
         self.icon_Prepare()
         self.icon_Control()
@@ -4021,46 +3980,36 @@ class E3v3seDisplay:
         else:
             self.icon_StartInfo(self.select_page.now == 3)
 
-        # Subtle footer bar
-        self.lcd.draw_line(self.color_line, 12, 297, 226, 297)
-        self.lcd.draw_string_centered(
-            True,
-            self.lcd.font_6x12,
-            self.color_text_muted,
-            self.color_background_black,
-            6,
-            12,
-            self.lcd.screen_width / 2,
-            308,
-            "Ender 3 V3 SE",
-        )
+        # Bottom live temp strip card y=244..308
+        self.Draw_Main_Temp_Strip(full=True)
 
     def Goto_PrintProcess(self):
         self.checkkey = self.PrintProcess
         self._last_progress_pct = None
         self._last_progress_paused = None
-        self.Clear_Main_Window()
-        # Draw "Printing" on header
-        self.lcd.draw_icon(
-            True, self.selected_language, self.icon_TEXT_header_printing, 24, 1
+        self._print_stats_initialized = False
+        self._main_strip_initialized = False
+        # Full dark-slate background
+        self.lcd.draw_rectangle(
+            1,
+            self.color_background_black,
+            0,
+            0,
+            self.lcd.screen_width - 1,
+            self.lcd.screen_height - 1,
         )
-        self.Draw_Printing_Screen()
+        # Header bar y=0..32 with 2px cyan bottom line, 'PRINTING' title, framed cyan percent pill
+        pct = _MAX(0, _MIN(100, int(self.pd.getPercent())))
+        self._draw_modern_header("PRINTING", "%d%%" % pct, self.color_accent_cyan, self.lcd.font_8x16)
 
-        self.show_tune()
-        if self.pd.printingIsPaused():
-            self.show_continue()
-        else:
-            self.show_pause()
-        self.show_stop()
-
-        # Framed filename banner (x: 8..231, y: 28..48)
-        self.lcd.draw_rectangle(1, self.color_surface, 8, 28, 231, 48)
-        self.lcd.draw_rectangle(0, self.color_border, 8, 28, 231, 48)
+        # File banner card y=44..74 (clean truncated filename, no overlapping icons)
+        self.lcd.draw_rectangle(1, self.color_surface, 10, 44, 229, 74)
+        self.lcd.draw_rectangle(0, self.color_border, 10, 44, 229, 74)
         name = self.pd.file_name
         if name:
             display_name = name.split("/")[-1]
-            if len(display_name) > 34:
-                display_name = display_name[:31] + "..."
+            if len(display_name) > 32:
+                display_name = display_name[:29] + "..."
             self.lcd.draw_string_centered(
                 True,
                 self.lcd.font_6x12,
@@ -4068,15 +4017,24 @@ class E3v3seDisplay:
                 self.color_surface,
                 6,
                 12,
-                self.lcd.screen_width / 2,
-                38,
+                self.lcd.screen_width // 2,
+                59,
                 display_name,
             )
 
+        self.Draw_Printing_Screen()
         self.Draw_Print_ProgressBar(force=True)
         self.Draw_Print_ProgressElapsed()
         self.Draw_Print_ProgressRemain()
         self.Draw_Status_Area()
+
+        # Rotary encoder action bar y=298..317 (Tune / Pause-Resume / Stop)
+        self.show_tune()
+        if self.pd.printingIsPaused():
+            self.show_continue()
+        else:
+            self.show_pause()
+        self.show_stop()
 
     def Goto_ManualProbe_Menu(self):
         self.checkkey = self.ManualProbeProcess
@@ -4124,6 +4082,7 @@ class E3v3seDisplay:
         )
 
     def Clear_Status_Area(self):
+        self._print_stats_initialized = False
         self.lcd.draw_rectangle(
             1,
             self.color_background_black,
@@ -4409,143 +4368,112 @@ class E3v3seDisplay:
             self.lcd.draw_rectangle(0, accent, x1 + 1, y1 + 1, x2 - 1, y2 - 1)
         else:
             self.lcd.draw_rectangle(0, self.color_border, x1, y1, x2, y2)
-            self.lcd.draw_rectangle(0, self.color_background_black, x1 + 1, y1 + 1, x2 - 1, y2 - 1)
+            self.lcd.draw_rectangle(0, self.color_surface, x1 + 1, y1 + 1, x2 - 1, y2 - 1)
+
+    def _draw_menu_card(self, x1, y1, label, glyph, selected):
+        # 104x82px framed menu card: 2px cyan border when selected, 1px slate border when inactive
+        x2 = x1 + 103
+        y2 = y1 + 81
+        cx = (x1 + x2) // 2
+        self.lcd.draw_rectangle(1, self.color_surface, x1, y1, x2, y2)
+        self._draw_card_frame(x1, y1, x2, y2, selected, self.color_accent_cyan)
+
+        fg_icon = self.color_accent_cyan if selected else self.color_text_muted
+        fg_text = self.color_accent_cyan if selected else self.color_white
+
+        # Crisp geometric glyph centered around (cx, y1 + 29)
+        gy = y1 + 29
+        if glyph == "print":
+            # Layered print head / nozzle glyph
+            self.lcd.draw_rectangle(0, fg_icon, cx - 12, gy - 11, cx + 12, gy + 1)
+            self.lcd.draw_rectangle(1, fg_icon, cx - 5, gy + 2, cx + 5, gy + 6)
+            self.lcd.draw_rectangle(1, fg_icon, cx - 2, gy + 7, cx + 2, gy + 10)
+            self.lcd.draw_line(fg_icon, cx - 14, gy + 13, cx + 14, gy + 13)
+        elif glyph == "prepare":
+            # Precision crosshair / home target glyph
+            self.lcd.draw_rectangle(0, fg_icon, cx - 10, gy - 10, cx + 10, gy + 10)
+            self.lcd.draw_line(fg_icon, cx - 14, gy, cx + 14, gy)
+            self.lcd.draw_line(fg_icon, cx, gy - 14, cx, gy + 14)
+            self.lcd.draw_rectangle(1, fg_icon, cx - 3, gy - 3, cx + 3, gy + 3)
+        elif glyph == "control":
+            # Three horizontal tuning sliders glyph
+            for row_dy, knob_dx in ((-8, -5), (0, 6), (8, -2)):
+                self.lcd.draw_line(fg_icon, cx - 13, gy + row_dy, cx + 13, gy + row_dy)
+                self.lcd.draw_rectangle(
+                    1, fg_icon, cx + knob_dx - 3, gy + row_dy - 2,
+                    cx + knob_dx + 3, gy + row_dy + 2
+                )
+        else:
+            # 2x2 grid glyph for MISC / INFO
+            self.lcd.draw_rectangle(0, fg_icon, cx - 11, gy - 11, cx - 2, gy - 2)
+            self.lcd.draw_rectangle(0, fg_icon, cx + 2, gy - 11, cx + 11, gy - 2)
+            self.lcd.draw_rectangle(0, fg_icon, cx - 11, gy + 2, cx - 2, gy + 11)
+            self.lcd.draw_rectangle(0, fg_icon, cx + 2, gy + 2, cx + 11, gy + 11)
+
+        self.lcd.draw_string_centered(
+            True,
+            self.lcd.font_8x16,
+            fg_text,
+            self.color_surface,
+            8,
+            16,
+            cx,
+            y1 + 62,
+            label,
+        )
 
     def icon_Print(self):
-        if self.select_page.now == 0:
-            self.lcd.draw_icon(True, self.ICON, self.icon_print_selected, 12, 51)
-            self.lcd.draw_icon(
-                True, self.selected_language, self.icon_TEXT_Print_selected, 13, 120
-            )
-            self._draw_card_frame(12, 51, 112, 165, True)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_print, 12, 51)
-            self.lcd.draw_icon(
-                True, self.selected_language, self.icon_TEXT_Print, 13, 120
-            )
-            self._draw_card_frame(12, 51, 112, 165, False)
+        self._draw_menu_card(10, 48, "PRINT", "print", self.select_page.now == 0)
 
     def icon_Prepare(self):
-        if self.select_page.now == 1:
-            self.lcd.draw_icon(True, self.ICON, self.icon_prepare_selected, 126, 51)
-            self.lcd.draw_icon(
-                True, self.selected_language, self.icon_TEXT_Prepare_selected, 127, 120
-            )
-            self._draw_card_frame(126, 51, 226, 165, True)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_prepare, 126, 51)
-            self.lcd.draw_icon(
-                True, self.selected_language, self.icon_TEXT_Prepare, 127, 120
-            )
-            self._draw_card_frame(126, 51, 226, 165, False)
+        self._draw_menu_card(126, 48, "PREPARE", "prepare", self.select_page.now == 1)
 
     def icon_Control(self):
-        if self.select_page.now == 2:
-            self.lcd.draw_icon(True, self.ICON, self.icon_control_selected, 12, 178)
-            self.lcd.draw_icon(
-                True, self.selected_language, self.icon_TEXT_Control_selected, 13, 247
-            )
-            self._draw_card_frame(12, 178, 112, 292, True)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_control, 12, 178)
-            self.lcd.draw_icon(
-                True, self.selected_language, self.icon_TEXT_Control, 13, 247
-            )
-            self._draw_card_frame(12, 178, 112, 292, False)
+        self._draw_menu_card(10, 146, "CONTROL", "control", self.select_page.now == 2)
 
     def icon_Misc(self, show):
-        if show:
-            self.lcd.draw_icon(True, self.ICON, self.icon_leveling_selected, 126, 178)
-            self.lcd.draw_string_centered(
-                False,
-                self.lcd.font_8x8,
-                self.color_accent_cyan,
-                self.color_background_black,
-                self.MENU_CHR_W,
-                0,
-                175,
-                247,
-                "Misc"
-            )
-            self._draw_card_frame(126, 178, 226, 292, True)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_leveling, 126, 178)
-            self.lcd.draw_string_centered(
-                False,
-                self.lcd.font_8x8,
-                self.color_white,
-                self.color_background_black,
-                self.MENU_CHR_W,
-                0,
-                175,
-                247,
-                "Misc"
-            )
-            self._draw_card_frame(126, 178, 226, 292, False)
+        self._draw_menu_card(126, 146, "MISC", "misc", bool(show))
 
     def icon_StartInfo(self, show):
-        if show:
-            self.lcd.draw_icon(True, self.ICON, self.icon_Info_1, 145, 246)
-            self._draw_card_frame(126, 178, 226, 292, True)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_Info_0, 145, 246)
-            self._draw_card_frame(126, 178, 226, 292, False)
+        self._draw_menu_card(126, 146, "INFO", "misc", bool(show))
+
+    def _draw_print_action_pill(self, x1, x2, label, selected, accent):
+        y1, y2 = 298, 317
+        cx = (x1 + x2) // 2
+        cy = (y1 + y2) // 2
+        self.lcd.draw_rectangle(1, self.color_surface, x1, y1, x2, y2)
+        self._draw_card_frame(x1, y1, x2, y2, selected, accent)
+        self.lcd.draw_string_centered(
+            True,
+            self.lcd.font_6x12,
+            accent if selected else self.color_text_muted,
+            self.color_surface,
+            6,
+            12,
+            cx,
+            cy,
+            label,
+        )
 
     def show_tune(self):
-        if self.select_print.now == 0:
-            self.lcd.draw_icon(True, self.ICON, self.icon_tune_selected, 12, 169)
-            self.lcd.draw_icon(
-                False, self.selected_language, self.icon_TEXT_Tune_selected, 12, 203
-            )
-            self._draw_card_frame(12, 169, 78, 229, True, self.color_accent_cyan)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_tune, 12, 169)
-            self.lcd.draw_icon(
-                False, self.selected_language, self.icon_TEXT_Tune, 12, 203
-            )
-            self._draw_card_frame(12, 169, 78, 229, False)
+        self._draw_print_action_pill(
+            10, 79, "TUNE", self.select_print.now == 0, self.color_accent_cyan
+        )
 
     def show_continue(self):
-        if self.select_print.now == 1:
-            self.lcd.draw_icon(True, self.ICON, self.icon_continue_selected, 86, 169)
-            self.lcd.draw_icon(
-                False, self.selected_language, self.icon_TEXT_Pause_selected, 86, 203
-            )
-            self._draw_card_frame(86, 169, 151, 229, True, self.color_accent_green)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_continue, 86, 169)
-            self.lcd.draw_icon(
-                False, self.selected_language, self.icon_TEXT_Pause, 86, 203
-            )
-            self._draw_card_frame(86, 169, 151, 229, False)
+        self._draw_print_action_pill(
+            85, 154, "RESUME", self.select_print.now == 1, self.color_accent_green
+        )
 
     def show_pause(self):
-        if self.select_print.now == 1:
-            self.lcd.draw_icon(True, self.ICON, self.icon_pause_selected, 86, 169)
-            self.lcd.draw_icon(
-                False, self.selected_language, self.icon_TEXT_Pause_selected, 86, 203
-            )
-            self._draw_card_frame(86, 169, 151, 229, True, self.color_accent_amber)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_pause, 86, 169)
-            self.lcd.draw_icon(
-                False, self.selected_language, self.icon_TEXT_Pause, 86, 203
-            )
-            self._draw_card_frame(86, 169, 151, 229, False)
+        self._draw_print_action_pill(
+            85, 154, "PAUSE", self.select_print.now == 1, self.color_accent_amber
+        )
 
     def show_stop(self):
-        if self.select_print.now == 2:
-            self.lcd.draw_icon(True, self.ICON, self.icon_stop_selected, 160, 169)
-            self.lcd.draw_icon(
-                False, self.selected_language, self.icon_TEXT_Stop_selected, 160, 203
-            )
-            self._draw_card_frame(160, 169, 225, 229, True, self.color_background_red)
-        else:
-            self.lcd.draw_icon(True, self.ICON, self.icon_stop, 160, 169)
-            self.lcd.draw_icon(
-                False, self.selected_language, self.icon_TEXT_Stop, 160, 203
-            )
-            self._draw_card_frame(160, 169, 225, 229, False)
+        self._draw_print_action_pill(
+            160, 229, "STOP", self.select_print.now == 2, self.color_background_red
+        )
 
     def Item_Prepare_Move(self, row):
         # Draw Move icon and text
@@ -4637,21 +4565,17 @@ class E3v3seDisplay:
                 self.pd.HMI_flag.done_confirm_flag = True
                 # show percent bar and value
                 self.Draw_Print_ProgressBar(100, force=True)
-                # show print done confirm
+                # show print done confirm pill in bottom action bar (y=298..317)
                 self.lcd.draw_rectangle(
                     1,
                     self.color_background_black,
                     0,
-                    168,
+                    297,
                     self.lcd.screen_width - 1,
-                    self.STATUS_Y - 1,
+                    self.lcd.screen_height - 1,
                 )
-                self.lcd.draw_icon(
-                    True,
-                    self.selected_language,
-                    self.icon_confirm_button,
-                    86,
-                    185,
+                self._draw_print_action_pill(
+                    60, 179, "CONFIRM", True, self.color_accent_green
                 )
             elif self.pd.HMI_flag.pause_flag != self.pd.printingIsPaused():
                 # print status update
