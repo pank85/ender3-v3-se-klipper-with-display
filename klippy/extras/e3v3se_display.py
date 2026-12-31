@@ -2527,11 +2527,11 @@ class E3v3seDisplay:
         )
         self.lcd.draw_string(
             True,
-            self.lcd.font_8x16,
+            self.lcd.font_6x12,
             self.color_white,
             self.color_background_grey,
             10,
-            8,
+            10,
             title,
         )
         self._draw_modern_header_pill(pill_text, pill_color, pill_font)
@@ -2539,12 +2539,8 @@ class E3v3seDisplay:
     def _draw_modern_header_pill(self, pill_text, pill_color, pill_font=None):
         if pill_font is None:
             pill_font = self.lcd.font_6x12
-        if pill_font == self.lcd.font_8x16:
-            x1, y1, x2, y2 = 176, 5, 230, 25
-            cw, ch = 8, 16
-        else:
-            x1, y1, x2, y2 = 178, 6, 230, 24
-            cw, ch = 6, 12
+        x1, y1, x2, y2 = 178, 6, 230, 24
+        cw, ch = 6, 12
         cx = (x1 + x2) // 2
         cy = (y1 + y2) // 2
         self.lcd.draw_rectangle(1, self.color_background_black, x1, y1, x2, y2)
@@ -2580,14 +2576,14 @@ class E3v3seDisplay:
                 y1 + 10,
                 label,
             )
-        padded = value.center(11)
+        padded = value.center(13)
         self.lcd.draw_string_centered(
             True,
-            self.lcd.font_8x16,
+            self.lcd.font_6x12,
             value_color,
             self.color_surface,
-            8,
-            16,
+            6,
+            12,
             cx,
             y1 + 26,
             padded,
@@ -2695,14 +2691,14 @@ class E3v3seDisplay:
                 accent = self.color_accent_cyan
             self.lcd.draw_string(
                 True,
-                self.lcd.font_8x16,
+                self.lcd.font_6x12,
                 self.color_white,
                 self.color_background_grey,
                 10,
-                8,
+                10,
                 title,
             )
-            self._draw_modern_header_pill("%d%%" % pct, accent, self.lcd.font_8x16)
+            self._draw_modern_header_pill("%d%%" % pct, accent, self.lcd.font_6x12)
             return
 
         if status == "printing":
@@ -2777,15 +2773,15 @@ class E3v3seDisplay:
             self._main_strip_initialized = True
 
         # Live values (padded to fixed width to clear previous digits cleanly)
-        noz_str = ("%d/%dC" % (nozzle_cur, nozzle_tgt)).center(10)
-        bed_str = ("%d/%dC" % (bed_cur, bed_tgt)).center(10)
+        noz_str = ("%d/%dC" % (nozzle_cur, nozzle_tgt)).center(13)
+        bed_str = ("%d/%dC" % (bed_cur, bed_tgt)).center(13)
         self.lcd.draw_string_centered(
-            True, self.lcd.font_8x16, self.color_accent_amber,
-            self.color_surface, 8, 16, 65, 273, noz_str
+            True, self.lcd.font_6x12, self.color_accent_amber,
+            self.color_surface, 6, 12, 65, 272, noz_str
         )
         self.lcd.draw_string_centered(
-            True, self.lcd.font_8x16, self.color_accent_cyan,
-            self.color_surface, 8, 16, 175, 273, bed_str
+            True, self.lcd.font_6x12, self.color_accent_cyan,
+            self.color_surface, 6, 12, 175, 272, bed_str
         )
         self.lcd.draw_string(
             True, self.lcd.font_6x12, self.color_accent_green,
@@ -3055,14 +3051,14 @@ class E3v3seDisplay:
         # Update header title and framed cyan percent pill badge
         self.lcd.draw_string(
             True,
-            self.lcd.font_8x16,
+            self.lcd.font_6x12,
             self.color_white,
             self.color_background_grey,
             10,
-            8,
+            10,
             title,
         )
-        self._draw_modern_header_pill("%d%%" % pct, accent, self.lcd.font_8x16)
+        self._draw_modern_header_pill("%d%%" % pct, accent, self.lcd.font_6x12)
 
         # Flat horizontal progress bar fill inside framed card (x: 12..227, y: 88..102, width=216)
         inner_w = 216
@@ -3080,13 +3076,13 @@ class E3v3seDisplay:
         mins = (elapsed % 3600) // 60
         self.lcd.draw_string_centered(
             True,
-            self.lcd.font_8x16,
+            self.lcd.font_6x12,
             self.color_white,
             self.color_surface,
-            8,
-            16,
+            6,
+            12,
             63,
-            146,
+            145,
             "%02d:%02d" % (hrs, mins),
         )
 
@@ -3103,13 +3099,13 @@ class E3v3seDisplay:
             fg = self.color_accent_cyan
         self.lcd.draw_string_centered(
             True,
-            self.lcd.font_8x16,
+            self.lcd.font_6x12,
             fg,
             self.color_surface,
-            8,
-            16,
+            6,
+            12,
             177,
-            146,
+            145,
             text,
         )
 
@@ -4000,7 +3996,7 @@ class E3v3seDisplay:
         )
         # Header bar y=0..32 with 2px cyan bottom line, 'PRINTING' title, framed cyan percent pill
         pct = _MAX(0, _MIN(100, int(self.pd.getPercent())))
-        self._draw_modern_header("PRINTING", "%d%%" % pct, self.color_accent_cyan, self.lcd.font_8x16)
+        self._draw_modern_header("PRINTING", "%d%%" % pct, self.color_accent_cyan, self.lcd.font_6x12)
 
         # File banner card y=44..74 (clean truncated filename, no overlapping icons)
         self.lcd.draw_rectangle(1, self.color_surface, 10, 44, 229, 74)
@@ -4412,13 +4408,13 @@ class E3v3seDisplay:
 
         self.lcd.draw_string_centered(
             True,
-            self.lcd.font_8x16,
+            self.lcd.font_6x12,
             fg_text,
             self.color_surface,
-            8,
-            16,
+            6,
+            12,
             cx,
-            y1 + 62,
+            y1 + 63,
             label,
         )
 
@@ -4699,6 +4695,12 @@ class E3v3seDisplay:
         logging.error("E3V3SE Display: " + str(msg))
 
 def load_config(config):
+    ui_theme = config.getchoice(
+        "ui_theme", {"modern": "modern", "classic": "classic"}, "modern"
+    )
+    if ui_theme == "classic":
+        from .e3v3se_display_classic import E3v3seDisplayClassic
+        return E3v3seDisplayClassic(config)
     return E3v3seDisplay(config)
 
 def load_config_prefix(config):
