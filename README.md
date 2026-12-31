@@ -4,6 +4,14 @@
 
 # Modified Klipper for the Creality Ender 3 V3 SE with display support
 
+## Fork Changes (pank85)
+
+This fork (`pank85/ender3-v3-se-klipper-with-display`) builds on `jpcurti/ender3-v3-se-klipper-with-display` with the following enhancements:
+
+- **`prtouch.py` probe compatibility fix**: Updated `PRTouchZOffsetWrapper` to read `z_probe.test_x` / `z_probe.test_y` / `z_probe.test_z` from Klipper's probe result object instead of indexing `z_probe[2]`.
+- **Configurable `update_interval`**: Added optional `update_interval` (float seconds, default `1.0`, minimum `0.5`) to `[e3v3se_display]` to control periodic status refresh traffic on the display serial bridge while keeping knob/button input event-driven.
+- **Modern dark-slate TJC3224 UI redesign**: Upgraded the Python UI in `klippy/extras/e3v3se_display.py` (240x320 RGB565, no display firmware reflash required) with a cohesive dark-slate palette, sky/cyan active accents, warm amber heating accents, emerald ready/complete indicators, framed header/status bar, framed nozzle/bed temperature cards, horizontal progress bar with high-contrast percent badge, and balanced typography across Main, Print, and Menu screens.
+
 This is a modified [Klipper](https://www.klipper3d.org/) that supports the original **Creality E3V3SE (Ender 3 V3 SE)** display by combining [E4ST2W3ST serial bridge](https://github.com/Klipper3d/klipper/commit/6469418d73be6743a7130b50fdb5a57d311435ca) with the [printer's display interface](https://github.com/jpcurti/E3V3SE_display_klipper) to make it possible to use the printer's display without any hardware modification. This repository is forked from [0XD34Ds klipper config](https://github.com/0xD34D/klipper_ender3_v3_se), but its commits can be applied separately from any other configuration.
 
 ![Demonstration image](e3v3se_docs/images/display_e3v3se_klipper.gif)
@@ -47,13 +55,20 @@ After that, build your own binaries with `make`, copy the `klipper.bin` from the
 
 ## Configuration
 
-A section called `[e3v3se_display]` needs to be added to your `printer.cfg` file to enable the display. You can set a custom language and logging (defaulted to `english` and `false`, respectively), for example:
+A section called `[e3v3se_display]` needs to be added to your `printer.cfg` file to enable the display. You can set a custom language, logging, and status refresh interval (defaulted to `english`, `False`, and `1.0` seconds, respectively), for example:
 
 ```yaml
 [e3v3se_display]
 language: portuguese
 logging: True
+update_interval: 1.0
 ```
+
+| Option | Default | Description |
+| ------ | ------- | ----------- |
+| `language` | `english` | Display language (`chinese`, `english`, `german`, `russian`, `french`, `turkish`, `spanish`, `italian`, `portuguese`, `japanese`, `korean`) |
+| `logging` | `False` | Enable debug logging for the display module |
+| `update_interval` | `1.0` | Display status refresh interval in seconds (minimum `0.5`). Knob and button input remain event-driven. |
 
 ### Custom macros
 
