@@ -12,6 +12,7 @@ This fork (`pank85/ender3-v3-se-klipper-with-display`) builds on `jpcurti/ender3
 - **Configurable `update_interval`**: Added optional `update_interval` (float seconds, default `1.0`, minimum `0.5`) to `[e3v3se_display]` to control periodic status refresh traffic on the display serial bridge while keeping knob/button input event-driven.
 - **Selectable `ui_theme` (`modern` | `classic`)**: Added `ui_theme` option to `[e3v3se_display]` (default: `modern`). `modern` uses the dark-slate TJC3224 UI redesign (`klippy/extras/e3v3se_display.py`) with compact `font_6x12` typography across headers, cards, stats, temp strip, and action bar; `classic` preserves the original upstream `jpcurti` display UI (`klippy/extras/e3v3se_display_classic.py`) with `update_interval` support.
 - **Modern dark-slate TJC3224 UI redesign**: Upgraded the Python UI in `klippy/extras/e3v3se_display.py` (240x320 RGB565, no display firmware reflash required) with a cohesive dark-slate palette, sky/cyan active accents, warm amber heating accents, emerald ready/complete indicators, framed header/status bar, framed nozzle/bed temperature cards, horizontal progress bar with high-contrast percent badge, and balanced typography across Main, Print, and Menu screens.
+- **Smart Resume integration**: Added [`scripts/install-smart-resume.sh`](scripts/install-smart-resume.sh) and documentation ([`e3v3se_docs/smart-resume.md`](e3v3se_docs/smart-resume.md)) integrating the standalone [pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume) repo without duplicating it inside Klipper core, including optional `[e3v3se_display MACRO...]` screen entries and Moonraker `update_manager` config.
 
 This is a modified [Klipper](https://www.klipper3d.org/) that supports the original **Creality E3V3SE (Ender 3 V3 SE)** display by combining [E4ST2W3ST serial bridge](https://github.com/Klipper3d/klipper/commit/6469418d73be6743a7130b50fdb5a57d311435ca) with the [printer's display interface](https://github.com/jpcurti/E3V3SE_display_klipper) to make it possible to use the printer's display without any hardware modification. This repository is forked from [0XD34Ds klipper config](https://github.com/0xD34D/klipper_ender3_v3_se), but its commits can be applied separately from any other configuration.
 
@@ -118,6 +119,16 @@ icon: 9
 ```
 
 To browse the icon library, call the `ENDER_SE_DISPLAY_ICON_FINDER` macro using your Klipper console and use the screen to navigate through the icons.
+
+### Smart Resume (optional)
+
+This fork integrates with [pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume) for eval-mode, zero-Z-home print recovery (`SMART_RESUME_EVAL`, `SMART_RESUME_BUILD`, `SMART_RESUME`). Run:
+
+```sh
+./scripts/install-smart-resume.sh
+```
+
+Then include `recovery_force_move.cfg` and `smart_resume.cfg` in `printer.cfg` (and optionally add `[e3v3se_display MACRO8]` for screen access). See [`e3v3se_docs/smart-resume.md`](e3v3se_docs/smart-resume.md) for prerequisites, Moonraker `update_manager` setup, and safety notes.
 
 ## Supported features
 

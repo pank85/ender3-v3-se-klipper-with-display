@@ -2,6 +2,7 @@
 * [Features](/)
 * [Installation](install.md)
 * [Configuration](configuration.md)
+* [Smart Resume](smart-resume.md)
 * [Calibration](calibration.md)
 * [Troubleshooting and FAQ](troubleshooting.md)
   

@@ -117,3 +117,7 @@ select **1** for install and select your preferred option.
 The serial console is located at `~/printer_data/comms/klippy.serial`
 
 ### You should now be able to access your printer through your web GUI
+
+## Smart Resume (Optional)
+
+For eval-mode, zero-Z-home print recovery using the standalone [pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume) repository, run `./scripts/install-smart-resume.sh` and follow the [Smart Resume](smart-resume.md) guide (including optional E3V3SE display menu entries).
