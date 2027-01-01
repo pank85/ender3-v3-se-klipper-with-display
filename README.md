@@ -2,67 +2,86 @@
 
 [![Build Firmware](https://github.com/Atomique13/ender3-v3-se-klipper-with-display/actions/workflows/build-firmware.yaml/badge.svg)](https://github.com/Atomique13/ender3-v3-se-klipper-with-display/actions/workflows/build-firmware.yaml)
 
-# Modified Klipper for the Creality Ender 3 V3 SE with display support
+# Modified Klipper for the Creality Ender 3 V3 SE (with Display Support)
 
-## Fork Changes (pank85)
+This fork (`pank85/ender3-v3-se-klipper-with-display`) builds on [jpcurti/ender3-v3-se-klipper-with-display](https://github.com/jpcurti/ender3-v3-se-klipper-with-display) to run [Klipper](https://www.klipper3d.org/) on the **Creality Ender 3 V3 SE** with full support for the stock screen—no hardware modification or display firmware reflash required.
 
-This fork (`pank85/ender3-v3-se-klipper-with-display`) builds on `jpcurti/ender3-v3-se-klipper-with-display` with the following enhancements:
+It combines the [E4ST2W3ST serial bridge](https://github.com/Klipper3d/klipper/commit/6469418d73be6743a7130b50fdb5a57d311435ca) with a Python display interface forked from [0xD34D/klipper_ender3_v3_se](https://github.com/0xD34D/klipper_ender3_v3_se) and [jpcurti/E3V3SE_display_klipper](https://github.com/jpcurti/E3V3SE_display_klipper).
 
+## Key Features & Fork Enhancements
+
+- **Selectable `ui_theme` (`modern` | `classic`)**: Switch between the redesigned dark-slate TJC3224 UI (`modern`, default) in `klippy/extras/e3v3se_display.py` and the original upstream `jpcurti` UI (`classic`) in `klippy/extras/e3v3se_display_classic.py`.
+- **Modern dark-slate TJC3224 UI**: Cohesive 240x320 RGB565 palette with sky/cyan active accents, warm amber heating accents, emerald ready/complete indicators, framed header/status bar, nozzle/bed temperature cards, horizontal progress bar with percent badge, and compact `font_6x12` typography across Main, Print, and Menu screens.
 - **`prtouch.py` probe compatibility fix**: Updated `PRTouchZOffsetWrapper` to read `z_probe.test_x` / `z_probe.test_y` / `z_probe.test_z` from Klipper's probe result object instead of indexing `z_probe[2]`.
-- **Configurable `update_interval`**: Added optional `update_interval` (float seconds, default `1.0`, minimum `0.5`) to `[e3v3se_display]` to control periodic status refresh traffic on the display serial bridge while keeping knob/button input event-driven.
-- **Selectable `ui_theme` (`modern` | `classic`)**: Added `ui_theme` option to `[e3v3se_display]` (default: `modern`). `modern` uses the dark-slate TJC3224 UI redesign (`klippy/extras/e3v3se_display.py`) with compact `font_6x12` typography across headers, cards, stats, temp strip, and action bar; `classic` preserves the original upstream `jpcurti` display UI (`klippy/extras/e3v3se_display_classic.py`) with `update_interval` support.
-- **Modern dark-slate TJC3224 UI redesign**: Upgraded the Python UI in `klippy/extras/e3v3se_display.py` (240x320 RGB565, no display firmware reflash required) with a cohesive dark-slate palette, sky/cyan active accents, warm amber heating accents, emerald ready/complete indicators, framed header/status bar, framed nozzle/bed temperature cards, horizontal progress bar with high-contrast percent badge, and balanced typography across Main, Print, and Menu screens.
-- **Smart Resume integration**: Added [`scripts/install-smart-resume.sh`](scripts/install-smart-resume.sh) and documentation ([`e3v3se_docs/smart-resume.md`](e3v3se_docs/smart-resume.md)) integrating the standalone [pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume) repo without duplicating it inside Klipper core, including optional `[e3v3se_display MACRO...]` screen entries and Moonraker `update_manager` config.
+- **Configurable `update_interval`**: Optional `update_interval` (float seconds, default `1.0`, minimum `0.5`) in `[e3v3se_display]` to control periodic status refresh traffic on the serial bridge while keeping knob/button input event-driven.
+- **Smart Resume integration**: Optional one-click eval-mode, zero-Z-home print recovery powered by [pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume).
 
-This is a modified [Klipper](https://www.klipper3d.org/) that supports the original **Creality E3V3SE (Ender 3 V3 SE)** display by combining [E4ST2W3ST serial bridge](https://github.com/Klipper3d/klipper/commit/6469418d73be6743a7130b50fdb5a57d311435ca) with the [printer's display interface](https://github.com/jpcurti/E3V3SE_display_klipper) to make it possible to use the printer's display without any hardware modification. This repository is forked from [0XD34Ds klipper config](https://github.com/0xD34D/klipper_ender3_v3_se), but its commits can be applied separately from any other configuration.
+## Smart Resume (Zero-Z-Home Print Recovery)
 
-![Demonstration image](e3v3se_docs/images/display_e3v3se_klipper.gif)
+> **Standalone repository:** **[https://github.com/pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume)**
 
-## Installation
+This fork integrates with **[pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume)** without duplicating it inside Klipper core or requiring core patches.
+
+When a print fails or stops mid-job, Smart Resume evaluates the G-code up to the stop point and builds a recovery file that resumes from the exact interrupted state—**avoiding Z homing** (which would crash the toolhead or gantry into the part on the bed). By default (`NO_Z_HOME=1`), it restores the toolhead's Z coordinate via `SET_KINEMATIC_POSITION`, lifts clear of the print, homes only `X` and `Y` (`G28 X Y`), restores temperatures/fan/dynamics/active object, and continues printing.
+
+### Smart Resume Macros
+
+| Macro | Description |
+| ----- | ----------- |
+| `SMART_RESUME_EVAL` | Dry-run preview: reports the detected file, stop line/byte, layer, `X/Y/Z`, temps, fan, dynamics, and active object without writing files or moving the printer. |
+| `SMART_RESUME_BUILD` | Evaluates and writes `<name>_SMART_RESUME_L<layer>.gcode` (`NO_Z_HOME=1` by default) without starting the print. |
+| `SMART_RESUME` | One-click recovery: evaluates, builds the resume G-code, and immediately starts printing (`NO_Z_HOME=1` by default). |
+
+### Install Smart Resume
+
+Run the helper script from this repository:
+
+```sh
+./scripts/install-smart-resume.sh
+```
+
+Then include `recovery_force_move.cfg` and `smart_resume.cfg` in `printer.cfg` (and optionally add `[e3v3se_display MACRO<N>]` entries to trigger `SMART_RESUME` / `SMART_RESUME_EVAL` from the screen's `Misc` menu).
+
+For prerequisites, environment overrides, Moonraker `update_manager` config, and safety notes, see [`e3v3se_docs/smart-resume.md`](e3v3se_docs/smart-resume.md).
+
+## Quick Install
 
 ### Using pre-built binaries
 
-Copy the `.bin` file from a [release](https://github.com/jpcurti/ender3-v3-se-klipper-with-display/releases) to a FAT32-formatted SD card and flash it into your printer as you would when installing Klipper. 
+Copy the `.bin` file from a [release](https://github.com/jpcurti/ender3-v3-se-klipper-with-display/releases) to a FAT32-formatted SD card and flash it like standard Klipper firmware.
 
 > [!IMPORTANT]
-> Remember to rename the file differently to the last flashed binary, otherwise the printer won't recognize it as a new file and won't update.
+> Rename the `.bin` file differently from the last flashed binary, otherwise the printer will ignore it.
 
 ### Building from source
 
-Clone the project, navigate to the repository directory and configure your build with `make menuconfig`:
-
 ```sh
-git clone https://github.com/jpcurti/ender3-v3-se-klipper-with-display
+git clone https://github.com/pank85/ender3-v3-se-klipper-with-display
 cd ender3-v3-se-klipper-with-display
 make menuconfig
 ```
 
-In the configuration menu, enable the serial bridge for **USART2** and the klipper parameters for the Ender 3 V3 SE:
-![Demonstration image](e3v3se_docs/images/klipper_make_menuconfig_serial_bridge.png)
+In `make menuconfig`, enable the serial bridge for **USART2** and the Ender 3 V3 SE parameters:
+
+![make menuconfig serial bridge](e3v3se_docs/images/klipper_make_menuconfig_serial_bridge.png)
 
 > [!IMPORTANT]
-> If your printer uses the new motherboard revision, you will need to make these changes:
-> 
-> Processor model: `STM32F401`
+> If your printer has the newer motherboard revision (`CR4NS200320C14` under `Control > Info > Hardware version`), set:
+> - Processor model: `STM32F401`
+> - Bootloader offset: `64KB bootloader`
 >
-> Bootloader offset: `64KB bootloader`
->
-> You can check your motherboard revision by navigating to `Control > Info` on the printer's display. If it says `CR4NS200320C14` under `Hardware version`, you have the new motherboard revision.
+> Place the firmware `.bin` inside a folder named `STM32F4_UPDATE` on the SD card instead of the root directory.
 
-After that, build your own binaries with `make`, copy the `klipper.bin` from the `out` folder to a SD card and flash as you would do with Klipper.
-
-> [!IMPORTANT]
-> If your printer uses the new motherboard revision, you will need to place the firmware file in a folder named `STM32F4_UPDATE` instead of in the root folder.
-
+Build with `make`, copy `out/klipper.bin` to the SD card, and flash.
 
 ## Configuration
 
-A section called `[e3v3se_display]` needs to be added to your `printer.cfg` file to enable the display. You can set a custom language, logging, and status refresh interval (defaulted to `english`, `False`, and `1.0` seconds, respectively), for example:
+Add `[e3v3se_display]` to your `printer.cfg`:
 
-```yaml
+```ini
 [e3v3se_display]
-language: portuguese
-logging: True
+language: english
+logging: False
 update_interval: 1.0
 ui_theme: modern
 ```
@@ -72,26 +91,21 @@ ui_theme: modern
 | `language` | `english` | Display language (`chinese`, `english`, `german`, `russian`, `french`, `turkish`, `spanish`, `italian`, `portuguese`, `japanese`, `korean`) |
 | `logging` | `False` | Enable debug logging for the display module |
 | `update_interval` | `1.0` | Display status refresh interval in seconds (minimum `0.5`). Knob and button input remain event-driven. |
-| `ui_theme` | `modern` | Display UI theme (`modern` dark-slate layout or `classic` upstream jpcurti layout) |
+| `ui_theme` | `modern` | Display UI theme: `modern` (dark-slate layout) or `classic` (upstream `jpcurti` layout) |
 
-### Custom macros
+### Custom Macros
 
-The new 'Misc' menu lists a set of custom macros that can be defined in your `printer.cfg` file.
+The `Misc` menu on the screen lists custom Klipper macros defined via `[e3v3se_display MACRO<N>]` (where `<N>` is a unique number per macro):
 
-You can use this to call macros defined in Klipper using your screen directly, e.g.: load/unload filament, calibrate Z offset, calibrate bed mesh, clean nozzle, etc.
+| Property | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `label` | Text | Yes | Text displayed on the screen |
+| `icon` | Integer | No | Internal firmware icon ID (default: `14`) |
+| `gcode` | Text | Yes | G-code to run when selected (e.g. `G28`) |
 
-In your `printer.cfg` file you can define the macros using a new config section `[e3v3se_display MACRO%I]` where `%i` is the macro number (this should be unique per macro). The following properties are available:
+Example:
 
-
-| Property | Data type | Required | Description                                                     |
-| -------- | --------- | -------- | --------------------------------------------------------------- |
-| label    | Text      | Yes      | Text to be displayed on the screen                              |
-| icon     | Integer   | No       | Internal firmware icon. Defaults to 14 (file icon)              |
-| gcode    | Text      | Yes      | GCODE to be run when the item is selected.  i.e`G28` for homing |
-
-Some examples for your inspiration:
-
-```yaml
+```ini
 [e3v3se_display MACRO1]
 gcode: LOAD_FILAMENT
 label: Load filament
@@ -118,78 +132,55 @@ label: Clean nozzle
 icon: 9
 ```
 
-To browse the icon library, call the `ENDER_SE_DISPLAY_ICON_FINDER` macro using your Klipper console and use the screen to navigate through the icons.
+To browse available icon IDs, run `ENDER_SE_DISPLAY_ICON_FINDER` in your Klipper console.
 
-### Smart Resume (optional)
+## Supported Features
 
-This fork integrates with [pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume) for eval-mode, zero-Z-home print recovery (`SMART_RESUME_EVAL`, `SMART_RESUME_BUILD`, `SMART_RESUME`). Run:
-
-```sh
-./scripts/install-smart-resume.sh
-```
-
-Then include `recovery_force_move.cfg` and `smart_resume.cfg` in `printer.cfg` (and optionally add `[e3v3se_display MACRO8]` for screen access). See [`e3v3se_docs/smart-resume.md`](e3v3se_docs/smart-resume.md) for prerequisites, Moonraker `update_manager` setup, and safety notes.
-
-## Supported features
-
-The currently supported features are:
-
-
-| Feature                | Status  |
-| ---------------------- | ------- |
-| Print file             | &check; |
-| Tune print             | &check; |
-| Pause/continue print   | &check; |
-| Stop print             | &check; |
-| Move Axis              | &check; |
-| Home Axis              | &check; |
-| Set Z offset           | &check; |
-| Disable step motors    | &check; |
-| Preheat bed            | &check; |
-| Cooldown               | &check; |
+| Feature | Status |
+| ------- | ------ |
+| Print file | &check; |
+| Tune print | &check; |
+| Pause/continue print | &check; |
+| Stop print | &check; |
+| Move Axis | &check; |
+| Home Axis | &check; |
+| Set Z offset | &check; |
+| Disable step motors | &check; |
+| Preheat bed | &check; |
+| Cooldown | &check; |
 | Set nozzle temperature | &check; |
-| Set bed temperature    | &check; |
-| Set max speed          | &cross; |
-| Set max acceleration   | &cross; |
-| Set steps per-mm       | &cross; |
-| Manual probe popup     | &check; |
-| Custom macros menu     | &check; |
+| Set bed temperature | &check; |
+| Manual probe popup | &check; |
+| Custom macros menu | &check; |
+| Set max speed | &cross; |
+| Set max acceleration | &cross; |
+| Set steps per-mm | &cross; |
 
-Features that are not available are shown as a pop-up:
-
-![Demonstration image](e3v3se_docs/images/disabled_features.gif)
+Unsupported features display an unavailable pop-up on the screen.
 
 ## Important
 
-- This project is based on the **E3V3SE display firmware 1.0.6**. Any changes in the firmware version, such as a new version from Creality, can change the assets locations within the display memory and a new mapping would be necessary. A list of available firmware can be found [on Creality website](https://www.creality.com/pages/download-ender-3-v3-se) and a detailed instruction on how to update your display is available on [youtube](https://www.youtube.com/watch?v=8oRuCusCyUM&ab_channel=CrealityAfter-sale).
-
-## Related projects and credits
-
-- This repository is heavily based on the [DWIN_T5UIC1_LCD](https://github.com/odwdinc/DWIN_T5UIC1_LCD) repository for the E3V2 display and makes use of most of the available classes and methods implemented there, with the necessary modifications for the E3V3SE display. All credits goes to the [author of the DWIN_T5UIC1_LCD project](https://github.com/odwdinc) for making the version which this repository is based on.
-- This repository includes a proposed change proposed by [E4ST2W3ST](https://github.com/Klipper3d/klipper/commit/6469418d73be6743a7130b50fdb5a57d311435ca) to enable the MCU to act as a serial bridge between USB and the display serial port. Without his work, this project wouldn't exist.
-- This repository is forked and makes use of an already configuration for the ender 3 v3 se made by [0XD34D](https://github.com/0xD34D/klipper_ender3_v3_se), where a lot of different improvements were made.
+- This project targets **E3V3SE display firmware 1.0.6**. Other versions may move assets inside display memory and break the UI mapping. Firmware downloads are on the [Creality website](https://www.creality.com/pages/download-ender-3-v3-se), with update instructions on [YouTube](https://www.youtube.com/watch?v=8oRuCusCyUM&ab_channel=CrealityAfter-sale).
 
 ## FAQ
 
-### Printer is not flashing the .bin from the releases or built from source
+### Printer is not flashing the `.bin`
 
-Please check if you are renaming the binaries between flashes as mentioned in the section [Using pre-built binaries](#using-pre-built-binaries)
+Rename the binary differently from the previously flashed file (see [Using pre-built binaries](#using-pre-built-binaries)).
 
-<!-- markdownlint-disable-next-line MD026 -->
+### Display looks garbled after installing
 
-### After installing this project my display went crazy!
+Verify that **E3V3SE display firmware 1.0.6** is installed (see [Important](#important)).
 
-Check if you installed the **E3V3SE display firmware 1.0.6** as mentioned in section [Important](#important)
+### Bugs or questions
 
-### I found a bug in the GUI or something doesn't work as expected
+For upstream display issues, see [jpcurti/ender3-v3-se-klipper-with-display issues](https://github.com/jpcurti/ender3-v3-se-klipper-with-display/issues) and [discussions](https://github.com/jpcurti/ender3-v3-se-klipper-with-display/discussions).
 
-Please [open an issue for bugs/feature requests](https://github.com/jpcurti/ender3-v3-se-klipper-with-display/issues) and make a question in the project [discussion](https://github.com/jpcurti/ender3-v3-se-klipper-with-display/discussions)
+## Credits & Related Projects
 
-## Other useful links
-
-- [Klipper documentation](https://www.klipper3d.org)
-- [Octoprint](https://octoprint.org/)
-- [Moonraker - Web API Server for Klipper](https://github.com/arksine/moonraker)
-- [DWIN_T5UIC1_LCD - Python class for the Ender 3 V2 LCD](https://github.com/odwdinc/DWIN_T5UIC1_LCD)
-- [jpcurti's Python based interface for the Creality Ender 3 V3 SE display running Klipper](https://github.com/jpcurti/E3V3SE_display_klipper)
-- [0xD34D's Ender3 V3 SE Klipper config](https://github.com/0xD34D/klipper_ender3_v3_se)
+- [DWIN_T5UIC1_LCD](https://github.com/odwdinc/DWIN_T5UIC1_LCD) — Base Python LCD class for Ender 3 V2
+- [E4ST2W3ST serial bridge commit](https://github.com/Klipper3d/klipper/commit/6469418d73be6743a7130b50fdb5a57d311435ca) — MCU USB-to-display serial bridge
+- [0xD34D/klipper_ender3_v3_se](https://github.com/0xD34D/klipper_ender3_v3_se) — Base Ender 3 V3 SE Klipper fork
+- [jpcurti/E3V3SE_display_klipper](https://github.com/jpcurti/E3V3SE_display_klipper) — Python interface for the E3V3SE display
+- [pank85/klipper-smart-resume](https://github.com/pank85/klipper-smart-resume) — Standalone Smart Resume print recovery
+- [Klipper documentation](https://www.klipper3d.org) · [Moonraker](https://github.com/arksine/moonraker) · [OctoPrint](https://octoprint.org/)
